@@ -77,16 +77,28 @@ export default function DashboardPage() {
     ]),
   ].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
-  // Group pending transactions (sorted alphabetically for consistent ordering)
-  const pendingGroups = [
-    ...new Set(pendingTransactions.map((t) => t.group)),
-  ].sort((a, b) => a.localeCompare(b, 'pt-BR')).map((groupName) => ({
-    name: groupName,
-    transactions: pendingTransactions.filter((t) => t.group === groupName),
-    total: pendingTransactions
-      .filter((t) => t.group === groupName && t.type === 'expense')
-      .reduce((acc, t) => acc + Number(t.expected_amount), 0),
-  }));
+  // Split pending into income first, then expenses
+  const pendingIncome = pendingTransactions.filter((t) => t.type === 'income');
+  const pendingExpenses = pendingTransactions.filter((t) => t.type === 'expense');
+
+  const buildGroups = (txList: typeof pendingTransactions) =>
+    [...new Set(txList.map((t) => t.group))]
+      .sort((a, b) => a.localeCompare(b, 'pt-BR'))
+      .map((groupName) => ({
+        name: groupName,
+        transactions: txList.filter((t) => t.group === groupName),
+        total: txList
+          .filter((t) => t.group === groupName && t.type === 'expense')
+          .reduce((acc, t) => acc + Number(t.expected_amount), 0),
+        incomeTotal: txList
+          .filter((t) => t.group === groupName && t.type === 'income')
+          .reduce((acc, t) => acc + Number(t.expected_amount), 0),
+      }));
+
+  const pendingIncomeGroups = buildGroups(pendingIncome);
+  const pendingExpenseGroups = buildGroups(pendingExpenses);
+  // kept for edit dialog group list
+  const pendingGroups = [...pendingIncomeGroups, ...pendingExpenseGroups];
 
   const handleEdit = (tx: Transaction, scope?: RecurrenceEditScope) => {
     setEditingTx(tx);
@@ -235,59 +247,98 @@ export default function DashboardPage() {
 
             <Separator />
 
-            {/* Pending groups */}
-            {pendingGroups.length > 0 && (
-              <div className="space-y-2">
-                <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-                  Pendente
-                </h3>
-                {pendingGroups.map((group) => (
-                  <div key={group.name} className="space-y-1">
-                    <div className="flex items-center justify-between px-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium">{group.name}</span>
-                        <button
-                          onClick={async () => {
-                            setPayingGroup(group.name);
-                            const ok = await markGroupAsPaid(group.name);
-                            setPayingGroup(null);
-                            if (ok) {
-                              toast.success(`Grupo "${group.name}" pago!`);
-                              await refresh();
-                            } else {
-                              toast.error('Erro ao pagar grupo');
-                            }
-                          }}
-                          disabled={payingGroup === group.name}
-                          className="inline-flex items-center justify-center rounded-full p-0.5 text-emerald-500 transition-colors hover:text-emerald-400 disabled:opacity-50"
-                          title="Pagar grupo"
-                        >
-                          {payingGroup === group.name ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <CheckCircle className="h-4 w-4" />
-                          )}
-                        </button>
+            {/* Pending groups — income first, then expenses */}
+            {pendingTransactions.length > 0 && (
+              <div className="space-y-4">
+                {/* Income section */}
+                {pendingIncomeGroups.length > 0 && (
+                  <div className="space-y-2">
+                    <h3 className="text-xs font-semibold text-emerald-600 uppercase tracking-wider px-1">
+                      Receitas
+                    </h3>
+                    {pendingIncomeGroups.map((group) => (
+                      <div key={group.name} className="space-y-1">
+                        <div className="flex items-center justify-between px-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-medium">{group.name}</span>
+                          </div>
+                          <span className="text-sm font-semibold tabular-nums text-emerald-600">
+                            {formatCurrency(group.incomeTotal)}
+                          </span>
+                        </div>
+                        <div className="space-y-1">
+                          {group.transactions.map((tx) => (
+                            <TransactionCard
+                              key={tx.id}
+                              transaction={tx}
+                              onTogglePaid={markAsPaid}
+                              onMarkPending={markAsPending}
+                              onEdit={handleEdit}
+                              onDelete={handleDelete}
+                              onObservationChange={refresh}
+                            />
+                          ))}
+                        </div>
                       </div>
-                      <span className="text-sm font-semibold tabular-nums text-red-500">
-                        {formatCurrency(group.total)}
-                      </span>
-                    </div>
-                    <div className="space-y-1">
-                      {group.transactions.map((tx) => (
-                        <TransactionCard
-                          key={tx.id}
-                          transaction={tx}
-                          onTogglePaid={markAsPaid}
-                          onMarkPending={markAsPending}
-                          onEdit={handleEdit}
-                          onDelete={handleDelete}
-                          onObservationChange={refresh}
-                        />
-                      ))}
-                    </div>
+                    ))}
                   </div>
-                ))}
+                )}
+
+                {/* Expense section */}
+                {pendingExpenseGroups.length > 0 && (
+                  <div className="space-y-2">
+                    <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-1">
+                      Despesas
+                    </h3>
+                    {pendingExpenseGroups.map((group) => (
+                      <div key={group.name} className="space-y-1">
+                        <div className="flex items-center justify-between px-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-medium">{group.name}</span>
+                            <button
+                              onClick={async () => {
+                                setPayingGroup(group.name);
+                                const ok = await markGroupAsPaid(group.name);
+                                setPayingGroup(null);
+                                if (ok) {
+                                  toast.success(`Grupo "${group.name}" pago!`);
+                                  await refresh();
+                                } else {
+                                  toast.error('Erro ao pagar grupo');
+                                }
+                              }}
+                              disabled={payingGroup === group.name}
+                              className="inline-flex items-center justify-center rounded-full p-0.5 text-emerald-500 transition-colors hover:text-emerald-400 disabled:opacity-50"
+                              title="Pagar grupo"
+                            >
+                              {payingGroup === group.name ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <CheckCircle className="h-4 w-4" />
+                              )}
+                            </button>
+                          </div>
+                          <span className="text-sm font-semibold tabular-nums text-red-500">
+                            {formatCurrency(group.total)}
+                          </span>
+                        </div>
+                        <div className="space-y-1">
+                          {group.transactions.map((tx) => (
+                            <TransactionCard
+                              key={tx.id}
+                              transaction={tx}
+                              onTogglePaid={markAsPaid}
+                              onMarkPending={markAsPending}
+                              onEdit={handleEdit}
+                              onDelete={handleDelete}
+                              onObservationChange={refresh}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 

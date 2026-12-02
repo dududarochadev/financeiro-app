@@ -32,6 +32,17 @@ export default function YearOverviewPage() {
   } = useYearTransactions(selectedWallet?.id, year);
 
   const [expandAll, setExpandAll] = useState(false);
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
+
+  const toggleGroup = (key: string) => {
+    setExpandedGroups((prev) => {
+      const next = new Set(prev);
+      next.has(key) ? next.delete(key) : next.add(key);
+      return next;
+    });
+  };
+
+  const isExpanded = (key: string) => expandAll || expandedGroups.has(key);
 
   const handleExportCsv = () => {
     const csv = buildYearCsv({
@@ -192,267 +203,273 @@ export default function YearOverviewPage() {
                 Exportar CSV
               </button>
               <button
-                onClick={() => setExpandAll(!expandAll)}
+                onClick={() => { setExpandAll(!expandAll); setExpandedGroups(new Set()); }}
                 className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted/30 hover:text-foreground transition-colors"
               >
                 {expandAll ? (
-                  <>▲ Recolher detalhes</>
+                  <>▲ Recolher tudo</>
                 ) : (
                   <>▼ Expandir tudo</>
                 )}
               </button>
             </div>
 
-            {/* Monthly summaries row */}
-            <div className="overflow-x-auto rounded-lg border">
+            {/* Table */}
+            <div className="overflow-x-auto rounded-lg border border-border">
               <table className="w-full text-left text-sm">
                 <thead>
-                  <tr className="border-b bg-muted/50">
-                    <th className="sticky left-0 bg-muted/50 px-3 py-2 font-semibold text-muted-foreground min-w-[140px]">
+                  <tr className="border-b border-border bg-muted/40">
+                    <th className="sticky left-0 z-10 bg-muted/40 px-3 py-2.5 text-xs font-semibold text-muted-foreground min-w-[160px]">
                       Grupo
                     </th>
-                    {MONTHS.map((m) => (
-                      <th key={m} className="px-2 py-2 text-right font-semibold text-muted-foreground text-xs min-w-[80px]">
-                        {getMonthNameShort(m)}
-                      </th>
-                    ))}
-                    <th className="px-3 py-2 text-right font-semibold text-muted-foreground text-xs min-w-[90px]">
+                    {MONTHS.map((m) => {
+                      const isCurrent = m === new Date().getMonth() + 1 && year === new Date().getFullYear();
+                      return (
+                        <th key={m} className={`px-2 py-2.5 text-right text-xs font-semibold text-muted-foreground min-w-[76px] ${isCurrent ? 'bg-primary/10 text-primary' : ''}`}>
+                          {getMonthNameShort(m)}
+                        </th>
+                      );
+                    })}
+                    <th className="px-3 py-2.5 text-right text-xs font-semibold text-muted-foreground min-w-[88px] border-l border-border">
                       Total
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y">
-                  {/* Income rows */}
+                <tbody className="divide-y divide-border/50">
+
+                  {/* ── RECEITAS SECTION ── */}
+                  <tr className="bg-emerald-950/20 border-b border-emerald-800/20">
+                    <td colSpan={14} className="px-3 py-1 text-[10px] font-bold tracking-widest uppercase text-emerald-600/70">
+                      Receitas
+                    </td>
+                  </tr>
+
                   {incomeGroups.map((group) => {
                     const monthMap = incomeMonthMap.get(group);
+                    const key = `income-${group}`;
+                    const expanded = isExpanded(key);
+                    const titleMap = incomeTitleAggsByGroup.get(group);
                     let groupTotal = 0;
+                    MONTHS.forEach((m) => {
+                      const entry = monthMap?.get(m);
+                      groupTotal += (entry?.pending ?? 0) + (entry?.paid ?? 0);
+                    });
+
+                    const sortedTitles = titleMap
+                      ? [...titleMap.entries()].sort(([, mapA], [, mapB]) => {
+                          const firstA = Math.min(...mapA.keys());
+                          const firstB = Math.min(...mapB.keys());
+                          return firstA !== firstB ? firstA - firstB : Math.max(...mapA.keys()) - Math.max(...mapB.keys());
+                        })
+                      : [];
+
                     return (
-                      <Fragment key={`income-${group}`}>
-                        <tr className="bg-card hover:bg-muted/20">
-                          <td className="sticky left-0 bg-card px-3 py-2 font-medium text-foreground text-xs truncate max-w-[140px]">
-                            💰 {group}
-                          </td>
-                          {MONTHS.map((m) => {
-                            const entry = monthMap?.get(m);
-                            const pending = entry?.pending ?? 0;
-                            const paid = entry?.paid ?? 0;
-                            const total = pending + paid;
-                            groupTotal += total;
-
-                            if (total === 0) {
-                              return (
-                                <td key={m} className="px-2 py-2 text-right text-muted-foreground/40 text-xs">
-                                  -
-                                </td>
-                              );
-                            }
-
-                            if (paid > 0 && pending === 0) {
-                              return (
-                                <td key={m} className="px-2 py-2 text-right tabular-nums text-xs text-emerald-600 line-through">
-                                  {formatCurrency(total)}
-                                </td>
-                              );
-                            }
-
-                            return (
-                              <td key={m} className="px-2 py-2 text-right tabular-nums text-xs font-medium text-foreground">
-                                {formatCurrency(total)}
-                              </td>
-                            );
-                          })}
-                          <td className="px-3 py-2 text-right tabular-nums text-xs font-semibold text-foreground">
-                            {groupTotal > 0 ? formatCurrency(groupTotal) : '-'}
-                          </td>
-                        </tr>
-                        {/* Sub-rows: income aggregated by title */}
-                        {expandAll && incomeTitleAggsByGroup.get(group) && [...incomeTitleAggsByGroup.get(group)!.entries()]
-                          .sort(([titleA, mapA], [titleB, mapB]) => {
-                            const firstA = Math.min(...mapA.keys());
-                            const firstB = Math.min(...mapB.keys());
-                            if (firstA !== firstB) return firstA - firstB;
-                            const lastA = Math.max(...mapA.keys());
-                            const lastB = Math.max(...mapB.keys());
-                            if (lastA !== lastB) return lastA - lastB;
-                            return titleA.localeCompare(titleB);
-                          })
-                          .map(([title, monthMap]) => {
+                      <Fragment key={key}>
+                        {/* Sub-rows ABOVE the group total */}
+                        {expanded && sortedTitles.map(([title, tMap]) => {
                           let titleTotal = 0;
                           return (
-                            <tr key={title} className="bg-emerald-50/20">
-                              <td className="sticky left-0 bg-emerald-50/20 px-3 py-1 pl-8 text-xs text-muted-foreground/70 truncate max-w-[140px]">
-                                └─ {title}
+                            <tr key={title} className="bg-emerald-950/10">
+                              <td className="sticky left-0 z-10 bg-emerald-950/10 px-3 py-1 pl-7 text-xs text-muted-foreground/60 truncate max-w-[160px]">
+                                ┘ {title}
                               </td>
                               {MONTHS.map((m) => {
-                                const agg = monthMap.get(m);
-                                if (!agg) return <td key={m} className="px-2 py-1 text-right text-xs text-muted-foreground/20">-</td>;
+                                const isCurrent = m === new Date().getMonth() + 1 && year === new Date().getFullYear();
+                                const agg = tMap.get(m);
+                                if (!agg) return <td key={m} className={`px-2 py-1 text-right text-[11px] text-muted-foreground/20 ${isCurrent ? 'bg-primary/5' : ''}`}>·</td>;
                                 titleTotal += agg.total;
                                 return (
-                                  <td key={m} className={`px-2 py-1 text-right tabular-nums text-xs ${agg.allPaid ? 'text-emerald-600 line-through' : 'text-foreground/70'}`}>
+                                  <td key={m} className={`px-2 py-1 text-right tabular-nums text-[11px] ${isCurrent ? 'bg-primary/5' : ''} ${agg.allPaid ? 'text-emerald-600/70' : 'text-foreground/60'}`}>
                                     {formatCurrency(agg.total)}
                                   </td>
                                 );
                               })}
-                              <td className="px-3 py-1 text-right tabular-nums text-xs text-muted-foreground/70">
+                              <td className="px-3 py-1 text-right tabular-nums text-[11px] text-muted-foreground/60 border-l border-border">
                                 {formatCurrency(titleTotal)}
                               </td>
                             </tr>
                           );
                         })}
+
+                        {/* Group total row */}
+                        <tr
+                          className="bg-card hover:bg-muted/20 cursor-pointer select-none"
+                          onClick={() => toggleGroup(key)}
+                        >
+                          <td className="sticky left-0 z-10 bg-card px-3 py-2 text-xs font-semibold text-emerald-600 truncate max-w-[160px]">
+                            <span className="mr-1.5 text-muted-foreground/50">{expanded ? '▲' : '▼'}</span>
+                            {group}
+                          </td>
+                          {MONTHS.map((m) => {
+                            const isCurrent = m === new Date().getMonth() + 1 && year === new Date().getFullYear();
+                            const entry = monthMap?.get(m);
+                            const pending = entry?.pending ?? 0;
+                            const paid = entry?.paid ?? 0;
+                            const total = pending + paid;
+                            if (total === 0) return <td key={m} className={`px-2 py-2 text-right text-muted-foreground/30 text-xs ${isCurrent ? 'bg-primary/5' : ''}`}>-</td>;
+                            return (
+                              <td key={m} className={`px-2 py-2 text-right tabular-nums text-xs font-medium ${isCurrent ? 'bg-primary/5' : ''} ${paid > 0 && pending === 0 ? 'text-emerald-600' : 'text-foreground'}`}>
+                                {formatCurrency(total)}
+                              </td>
+                            );
+                          })}
+                          <td className="px-3 py-2 text-right tabular-nums text-xs font-bold text-emerald-600 border-l border-border">
+                            {groupTotal > 0 ? formatCurrency(groupTotal) : '-'}
+                          </td>
+                        </tr>
                       </Fragment>
                     );
                   })}
 
-                  {/* Income subtotal row */}
+                  {/* Income total row */}
                   {incomeGroups.length > 1 && (
-                    <tr className="bg-card border-b border-border">
-                      <td className="sticky left-0 bg-card px-3 py-2 font-semibold text-foreground text-xs">
-                        📊 Total Receitas
+                    <tr className="bg-emerald-950/30 border-t border-emerald-800/30">
+                      <td className="sticky left-0 z-10 bg-emerald-950/30 px-3 py-2 text-xs font-bold text-emerald-600">
+                        Total Receitas
                       </td>
                       {MONTHS.map((m) => {
+                        const isCurrent = m === new Date().getMonth() + 1 && year === new Date().getFullYear();
                         const total = monthlySummaries[m - 1].income_total;
                         return (
-                          <td key={m} className="px-2 py-2 text-right tabular-nums text-xs font-semibold text-foreground">
+                          <td key={m} className={`px-2 py-2 text-right tabular-nums text-xs font-bold text-emerald-600 ${isCurrent ? 'bg-primary/5' : ''}`}>
                             {total > 0 ? formatCurrency(total) : '-'}
                           </td>
                         );
                       })}
-                      <td className="px-3 py-2 text-right tabular-nums text-xs font-bold text-foreground">
+                      <td className="px-3 py-2 text-right tabular-nums text-xs font-bold text-emerald-600 border-l border-border">
                         {formatCurrency(yearTotal.income)}
                       </td>
                     </tr>
                   )}
 
-                  {/* Group rows */}
+                  {/* ── DESPESAS SECTION ── */}
+                  <tr className="bg-muted/20 border-b border-border">
+                    <td colSpan={14} className="px-3 py-1 text-[10px] font-bold tracking-widest uppercase text-muted-foreground/60">
+                      Despesas
+                    </td>
+                  </tr>
+
                   {groups.map((group) => {
                     const monthMap = groupMonthMap.get(group);
+                    const key = `expense-${group}`;
+                    const expanded = isExpanded(key);
+                    const titleMap = expenseTitleAggsByGroup.get(group);
                     let groupTotal = 0;
+                    MONTHS.forEach((m) => {
+                      const entry = monthMap?.get(m);
+                      groupTotal += (entry?.pending ?? 0) + (entry?.paid ?? 0);
+                    });
+
+                    const sortedTitles = titleMap
+                      ? [...titleMap.entries()].sort(([, mapA], [, mapB]) => {
+                          const firstA = Math.min(...mapA.keys());
+                          const firstB = Math.min(...mapB.keys());
+                          return firstA !== firstB ? firstA - firstB : Math.max(...mapA.keys()) - Math.max(...mapB.keys());
+                        })
+                      : [];
+
                     return (
-                      <Fragment key={group}>
-                        <tr className="bg-card hover:bg-muted/20">
-                          <td className="sticky left-0 bg-card px-3 py-2 font-medium text-xs truncate max-w-[140px]">
-                            {group}
-                          </td>
-                          {MONTHS.map((m) => {
-                            const entry = monthMap?.get(m);
-                            const pending = entry?.pending ?? 0;
-                            const paid = entry?.paid ?? 0;
-                            const total = pending + paid;
-                            groupTotal += total;
-
-                            if (total === 0) {
-                              return (
-                                <td key={m} className="px-2 py-2 text-right text-muted-foreground/40 text-xs">
-                                  -
-                                </td>
-                              );
-                            }
-
-                            if (paid > 0 && pending === 0) {
-                              return (
-                                <td key={m} className="px-2 py-2 text-right tabular-nums text-xs text-red-500 line-through">
-                                  {formatCurrency(total)}
-                                </td>
-                              );
-                            }
-
-                            return (
-                              <td key={m} className="px-2 py-2 text-right tabular-nums text-xs font-medium">
-                                {formatCurrency(total)}
-                              </td>
-                            );
-                          })}
-                          <td className="px-3 py-2 text-right tabular-nums text-xs font-semibold">
-                            {groupTotal > 0 ? formatCurrency(groupTotal) : '-'}
-                          </td>
-                        </tr>
-                        {/* Sub-rows: expenses aggregated by title */}
-                        {expandAll && expenseTitleAggsByGroup.get(group) && [...expenseTitleAggsByGroup.get(group)!.entries()]
-                          .sort(([titleA, mapA], [titleB, mapB]) => {
-                            const firstA = Math.min(...mapA.keys());
-                            const firstB = Math.min(...mapB.keys());
-                            if (firstA !== firstB) return firstA - firstB;
-                            const lastA = Math.max(...mapA.keys());
-                            const lastB = Math.max(...mapB.keys());
-                            if (lastA !== lastB) return lastA - lastB;
-                            return titleA.localeCompare(titleB);
-                          })
-                          .map(([title, monthMap]) => {
+                      <Fragment key={key}>
+                        {/* Sub-rows ABOVE the group total */}
+                        {expanded && sortedTitles.map(([title, tMap]) => {
                           let titleTotal = 0;
                           return (
-                            <tr key={title} className="bg-card/40">
-                              <td className="sticky left-0 bg-card/40 px-3 py-1 pl-8 text-xs text-muted-foreground/70 truncate max-w-[140px]">
-                                └─ {title}
+                            <tr key={title} className="bg-muted/10">
+                              <td className="sticky left-0 z-10 bg-muted/10 px-3 py-1 pl-7 text-xs text-muted-foreground/60 truncate max-w-[160px]">
+                                ┘ {title}
                               </td>
                               {MONTHS.map((m) => {
-                                const agg = monthMap.get(m);
-                                if (!agg) return <td key={m} className="px-2 py-1 text-right text-xs text-muted-foreground/20">-</td>;
+                                const isCurrent = m === new Date().getMonth() + 1 && year === new Date().getFullYear();
+                                const agg = tMap.get(m);
+                                if (!agg) return <td key={m} className={`px-2 py-1 text-right text-[11px] text-muted-foreground/20 ${isCurrent ? 'bg-primary/5' : ''}`}>·</td>;
                                 titleTotal += agg.total;
                                 return (
-                                  <td key={m} className={`px-2 py-1 text-right tabular-nums text-xs ${agg.allPaid ? 'text-red-500 line-through' : 'text-foreground/70'}`}>
+                                  <td key={m} className={`px-2 py-1 text-right tabular-nums text-[11px] ${isCurrent ? 'bg-primary/5' : ''} ${agg.allPaid ? 'text-muted-foreground/50' : 'text-foreground/60'}`}>
                                     {formatCurrency(agg.total)}
                                   </td>
                                 );
                               })}
-                              <td className="px-3 py-1 text-right tabular-nums text-xs text-muted-foreground/70">
+                              <td className="px-3 py-1 text-right tabular-nums text-[11px] text-muted-foreground/60 border-l border-border">
                                 {formatCurrency(titleTotal)}
                               </td>
                             </tr>
                           );
                         })}
+
+                        {/* Group total row */}
+                        <tr
+                          className="bg-card hover:bg-muted/20 cursor-pointer select-none"
+                          onClick={() => toggleGroup(key)}
+                        >
+                          <td className="sticky left-0 z-10 bg-card px-3 py-2 text-xs font-medium text-foreground truncate max-w-[160px]">
+                            <span className="mr-1.5 text-muted-foreground/50">{expanded ? '▲' : '▼'}</span>
+                            {group}
+                          </td>
+                          {MONTHS.map((m) => {
+                            const isCurrent = m === new Date().getMonth() + 1 && year === new Date().getFullYear();
+                            const entry = monthMap?.get(m);
+                            const pending = entry?.pending ?? 0;
+                            const paid = entry?.paid ?? 0;
+                            const total = pending + paid;
+                            if (total === 0) return <td key={m} className={`px-2 py-2 text-right text-muted-foreground/30 text-xs ${isCurrent ? 'bg-primary/5' : ''}`}>-</td>;
+                            return (
+                              <td key={m} className={`px-2 py-2 text-right tabular-nums text-xs font-medium ${isCurrent ? 'bg-primary/5' : ''} ${paid > 0 && pending === 0 ? 'text-muted-foreground/60' : 'text-foreground'}`}>
+                                {formatCurrency(total)}
+                              </td>
+                            );
+                          })}
+                          <td className="px-3 py-2 text-right tabular-nums text-xs font-semibold border-l border-border">
+                            {groupTotal > 0 ? formatCurrency(groupTotal) : '-'}
+                          </td>
+                        </tr>
                       </Fragment>
                     );
                   })}
 
-                  {/* Total per month row */}
-                  <tr className="border-t-2 border-border bg-muted/30 font-semibold">
-                    <td className="sticky left-0 bg-muted/30 px-3 py-2 text-xs font-bold">
-                      Total despesas
+                  {/* Total despesas row */}
+                  <tr className="border-t-2 border-border bg-muted/30">
+                    <td className="sticky left-0 z-10 bg-muted/30 px-3 py-2.5 text-xs font-bold text-red-500">
+                      Total Despesas
                     </td>
                     {MONTHS.map((m) => {
+                      const isCurrent = m === new Date().getMonth() + 1 && year === new Date().getFullYear();
                       const total = monthlySummaries[m - 1].pending_total + monthlySummaries[m - 1].paid_total;
                       return (
-                        <td key={m} className={`px-2 py-2 text-right tabular-nums text-xs font-bold ${
-                          total > 0 ? 'text-red-600' : 'text-muted-foreground'
-                        }`}>
+                        <td key={m} className={`px-2 py-2.5 text-right tabular-nums text-xs font-bold ${isCurrent ? 'bg-primary/5' : ''} ${total > 0 ? 'text-red-500' : 'text-muted-foreground/30'}`}>
                           {total > 0 ? formatCurrency(total) : '-'}
                         </td>
                       );
                     })}
-                    <td className="px-3 py-2 text-right tabular-nums text-xs font-bold text-red-600">
+                    <td className="px-3 py-2.5 text-right tabular-nums text-xs font-bold text-red-500 border-l border-border">
                       {formatCurrency(yearTotal.pending + yearTotal.paid)}
                     </td>
                   </tr>
 
-                  {/* Balance per month */}
-                  <tr>
-                    <td className="sticky left-0 bg-card px-3 py-2 text-xs font-bold">
+                  {/* Saldo row */}
+                  <tr className="border-t border-border">
+                    <td className="sticky left-0 z-10 bg-card px-3 py-2.5 text-xs font-bold">
                       Saldo
                     </td>
                     {MONTHS.map((m) => {
+                      const isCurrent = m === new Date().getMonth() + 1 && year === new Date().getFullYear();
                       const balance = monthlySummaries[m - 1].expected_balance;
                       return (
-                        <td key={m} className={`px-2 py-2 text-right tabular-nums text-xs font-bold ${
-                          balance >= 0 ? 'text-emerald-600' : 'text-red-500'
-                        }`}>
+                        <td key={m} className={`px-2 py-2.5 text-right tabular-nums text-xs font-bold ${isCurrent ? 'bg-primary/5' : ''} ${balance >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>
                           {formatCurrency(balance)}
                         </td>
                       );
                     })}
-                    <td className={`px-3 py-2 text-right tabular-nums text-xs font-bold ${
-                      yearTotal.income - yearTotal.pending - yearTotal.paid >= 0
-                        ? 'text-emerald-600' : 'text-red-500'
-                    }`}>
+                    <td className={`px-3 py-2.5 text-right tabular-nums text-xs font-bold border-l border-border ${yearTotal.income - yearTotal.pending - yearTotal.paid >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>
                       {formatCurrency(yearTotal.income - yearTotal.pending - yearTotal.paid)}
                     </td>
                   </tr>
+
                 </tbody>
               </table>
             </div>
 
             <p className="text-center text-xs text-muted-foreground">
-              Valores riscados em <span className="text-red-500">vermelho</span> = despesa paga |{' '}
-              Valores riscados em <span className="text-emerald-600">verde</span> = receita recebida
+              Clique em um grupo para expandir os itens detalhados
             </p>
           </>
         )}
