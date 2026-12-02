@@ -36,6 +36,8 @@ export function TransactionCard({
   const [obsOpen, setObsOpen] = useState(false);
   const [obsValue, setObsValue] = useState(transaction.observation ?? '');
   const [obsSaving, setObsSaving] = useState(false);
+  const [editingAmount, setEditingAmount] = useState(false);
+  const [amountValue, setAmountValue] = useState(String(transaction.expected_amount));
 
   const handleDelete = async (scope: RecurrenceEditScope) => {
     setDeleting(true);
@@ -73,6 +75,22 @@ export function TransactionCard({
   };
 
   const hasObservation = !!(transaction.observation?.trim());
+
+  const saveAmount = async (raw: string) => {
+    const parsed = parseFloat(raw.replace(',', '.'));
+    if (isNaN(parsed) || parsed === Number(transaction.expected_amount)) {
+      setEditingAmount(false);
+      setAmountValue(String(transaction.expected_amount));
+      return;
+    }
+    await fetch('/api/transactions', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: transaction.id, scope: 'this', expected_amount: parsed }),
+    });
+    setEditingAmount(false);
+    onObservationChange?.(); // reuse refresh prop
+  };
 
   return (
     <>
@@ -148,17 +166,38 @@ export function TransactionCard({
 
         {/* Amount */}
         <div className="flex flex-col items-end gap-1">
-          <span
-            className={cn(
-              'text-sm font-semibold tabular-nums',
-              isPending && isIncome && 'text-emerald-600',
-              isPending && !isIncome && 'text-foreground',
-              !isPending && 'text-muted-foreground line-through'
-            )}
-          >
-            {isIncome ? '+' : '-'}
-            {formatCurrency(Number(transaction.expected_amount))}
-          </span>
+          {editingAmount ? (
+            <input
+              type="text"
+              inputMode="decimal"
+              value={amountValue}
+              onChange={(e) => setAmountValue(e.target.value)}
+              onBlur={() => saveAmount(amountValue)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') saveAmount(amountValue);
+                if (e.key === 'Escape') { setEditingAmount(false); setAmountValue(String(transaction.expected_amount)); }
+              }}
+              autoFocus
+              className="w-24 rounded border border-primary bg-transparent px-1.5 py-0.5 text-right text-sm font-semibold tabular-nums focus:outline-none"
+            />
+          ) : (
+            <span
+              role="button"
+              tabIndex={0}
+              onClick={() => { setEditingAmount(true); setAmountValue(String(transaction.expected_amount)); }}
+              onKeyDown={(e) => e.key === 'Enter' && setEditingAmount(true)}
+              title="Clique para editar o valor"
+              className={cn(
+                'cursor-pointer text-sm font-semibold tabular-nums hover:underline',
+                isPending && isIncome && 'text-emerald-600',
+                isPending && !isIncome && 'text-foreground',
+                !isPending && 'text-muted-foreground line-through'
+              )}
+            >
+              {isIncome ? '+' : '-'}
+              {formatCurrency(Number(transaction.expected_amount))}
+            </span>
+          )}
           {transaction.status === 'paid' && transaction.paid_amount != null && transaction.paid_amount !== transaction.expected_amount && (
             <span className="text-[11px] text-muted-foreground tabular-nums">
               Pago: {formatCurrency(Number(transaction.paid_amount))}
