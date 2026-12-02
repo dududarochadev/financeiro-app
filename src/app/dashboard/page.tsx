@@ -64,6 +64,7 @@ export default function DashboardPage() {
   const [editCustomGroup, setEditCustomGroup] = useState('');
   const [editInstallmentTotal, setEditInstallmentTotal] = useState('');
   const [editType, setEditType] = useState<TransactionType>('expense');
+  const [editObservation, setEditObservation] = useState('');
   const [showPaid, setShowPaid] = useState(false);
   const [payingGroup, setPayingGroup] = useState<string | null>(null);
   const [showWalletForm, setShowWalletForm] = useState(false);
@@ -94,6 +95,7 @@ export default function DashboardPage() {
     setEditCustomGroup('');
     setEditInstallmentTotal(tx.installment_total ? String(tx.installment_total) : '');
     setEditType(tx.type);
+    setEditObservation(tx.observation ?? '');
   };
 
   const handleEditSubmit = async (input: TransactionInput) => {
@@ -109,9 +111,9 @@ export default function DashboardPage() {
 
     let ok: boolean;
     if (editingScope) {
-      ok = await updateTransactionScope(editingTx.id, editingScope, { ...input, group: finalGroup || editingTx.group, ...extras });
+      ok = await updateTransactionScope(editingTx.id, editingScope, { ...input, group: finalGroup || editingTx.group, observation: editObservation || undefined, ...extras });
     } else {
-      ok = await updateTransaction(editingTx.id, { ...input, group: finalGroup || editingTx.group, ...extras });
+      ok = await updateTransaction(editingTx.id, { ...input, group: finalGroup || editingTx.group, observation: editObservation || undefined, ...extras });
     }
     if (ok) {
       setEditingTx(null);
@@ -484,6 +486,17 @@ export default function DashboardPage() {
                     className="mt-1"
                   />
                 )}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-observation">Observação (opcional)</Label>
+                <textarea
+                  id="edit-observation"
+                  value={editObservation}
+                  onChange={(e) => setEditObservation(e.target.value)}
+                  placeholder="Alguma nota sobre esta transação..."
+                  rows={2}
+                  className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-none"
+                />
               </div>
               <div className="flex gap-2">
                 <Button

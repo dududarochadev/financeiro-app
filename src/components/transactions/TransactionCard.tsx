@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { cn, formatCurrency, formatInstallment, formatDate } from '@/lib/utils';
-import { Check, Pencil, Trash2 } from 'lucide-react';
+import { Check, Pencil, Trash2, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { RecurrenceScopeDialog } from '@/components/transactions/RecurrenceScopeDialog';
@@ -117,14 +117,7 @@ export function TransactionCard({
               {transaction.title}
             </span>
             {hasObservation && (
-              <button
-                type="button"
-                onClick={() => setObsOpen((v) => !v)}
-                aria-label="Ver observação"
-                className="shrink-0"
-              >
-                <span className="inline-block h-2 w-2 rounded-full bg-yellow-400" />
-              </button>
+              <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-yellow-400" />
             )}
             {transaction.installment_total && transaction.installment_total > 1 && (
               <Badge variant="outline" className="text-[10px]">
@@ -198,6 +191,14 @@ export function TransactionCard({
           >
             <Trash2 className="h-3 w-3" />
           </Button>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            onClick={() => setObsOpen((v) => !v)}
+            aria-label={obsOpen ? 'Fechar observação' : 'Ver observação'}
+          >
+            <ChevronDown className={cn('h-3 w-3 transition-transform duration-200', obsOpen && 'rotate-180')} />
+          </Button>
         </div>
       </div>
 
@@ -231,17 +232,6 @@ export function TransactionCard({
             </Button>
           </div>
         </div>
-      )}
-
-      {/* Show observation panel for transactions without one yet — via edit button */}
-      {!hasObservation && !obsOpen && (
-        <button
-          type="button"
-          onClick={() => setObsOpen(true)}
-          className="mt-0.5 hidden text-[11px] text-muted-foreground/50 hover:text-muted-foreground group-hover:block"
-        >
-          + observação
-        </button>
       )}
 
       {/* Delete Scope Dialog */}
