@@ -80,6 +80,7 @@ export function TransactionForm({
     transaction?.installment_total ? String(transaction.installment_total) : ''
   );
   const [loading, setLoading] = useState(false);
+  const [observation, setObservation] = useState(transaction?.observation ?? '');
 
   const customGroups = [...new Set(groups.filter((g) => !DEFAULT_GROUPS.includes(g)))].sort(
     (a, b) => a.localeCompare(b, 'pt-BR')
@@ -115,6 +116,7 @@ export function TransactionForm({
       recurrence_type: recurrenceMode === 'monthly' ? 'monthly' : 'none',
       installment_total: recurrenceMode === 'installments' && installments ? parseInt(installments) : undefined,
       installment_current: recurrenceMode === 'installments' && installments ? 1 : undefined,
+      observation: observation.trim() || undefined,
     };
 
     const ok = await onSubmit(input);
@@ -136,6 +138,7 @@ export function TransactionForm({
     setDueDate('');
     setRecurrenceMode('none');
     setInstallments('');
+    setObservation('');
   };
 
   return (
@@ -340,6 +343,19 @@ export function TransactionForm({
                 <span>Repete todo mês — gerei 60 parcelas (5 anos). Novos meses serão criados automaticamente.</span>
               </div>
             )}
+          </div>
+
+          {/* Observation */}
+          <div className="space-y-2">
+            <Label htmlFor="observation">Observação (opcional)</Label>
+            <textarea
+              id="observation"
+              value={observation}
+              onChange={(e) => setObservation(e.target.value)}
+              placeholder="Alguma nota sobre esta transação..."
+              rows={2}
+              className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-none"
+            />
           </div>
 
           <Button type="submit" className="w-full" disabled={loading}>

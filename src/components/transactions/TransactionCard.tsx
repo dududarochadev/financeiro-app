@@ -14,6 +14,7 @@ interface TransactionCardProps {
   onMarkPending: (id: string) => void;
   onEdit: (transaction: Transaction, scope?: RecurrenceEditScope) => void;
   onDelete: (id: string, scope?: RecurrenceEditScope) => Promise<boolean>;
+  onObservationChange?: () => void;
 }
 
 export function TransactionCard({
@@ -22,6 +23,7 @@ export function TransactionCard({
   onMarkPending,
   onEdit,
   onDelete,
+  onObservationChange,
 }: TransactionCardProps) {
   const isPending = transaction.status === 'pending';
   const isIncome = transaction.type === 'income';
@@ -31,6 +33,9 @@ export function TransactionCard({
   const [showEditScope, setShowEditScope] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [obsOpen, setObsOpen] = useState(false);
+  const [obsValue, setObsValue] = useState(transaction.observation ?? '');
+  const [obsSaving, setObsSaving] = useState(false);
 
   const handleDelete = async (scope: RecurrenceEditScope) => {
     setDeleting(true);
@@ -46,6 +51,28 @@ export function TransactionCard({
     setEditing(false);
     setShowEditScope(false);
   };
+
+  const saveObservation = async () => {
+    setObsSaving(true);
+    try {
+      await fetch('/api/observations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          transaction_id: transaction.id,
+          month: transaction.month,
+          year: transaction.year,
+          content: obsValue.trim(),
+        }),
+      });
+      onObservationChange?.();
+      setObsOpen(false);
+    } finally {
+      setObsSaving(false);
+    }
+  };
+
+  const hasObservation = !!(transaction.observation?.trim());
 
   return (
     <>
@@ -89,6 +116,16 @@ export function TransactionCard({
             >
               {transaction.title}
             </span>
+            {hasObservation && (
+              <button
+                type="button"
+                onClick={() => setObsOpen((v) => !v)}
+                aria-label="Ver observação"
+                className="shrink-0"
+              >
+                <span className="inline-block h-2 w-2 rounded-full bg-yellow-400" />
+              </button>
+            )}
             {transaction.installment_total && transaction.installment_total > 1 && (
               <Badge variant="outline" className="text-[10px]">
                 {formatInstallment(
@@ -163,6 +200,49 @@ export function TransactionCard({
           </Button>
         </div>
       </div>
+
+      {/* Observation panel */}
+      {obsOpen && (
+        <div className="mt-1 rounded-lg border border-yellow-400/30 bg-yellow-400/5 p-3">
+          <textarea
+            value={obsValue}
+            onChange={(e) => setObsValue(e.target.value)}
+            placeholder="Adicionar observação..."
+            rows={2}
+            className="w-full resize-none bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+            autoFocus
+          />
+          <div className="mt-2 flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => { setObsValue(transaction.observation ?? ''); setObsOpen(false); }}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={saveObservation}
+              disabled={obsSaving}
+            >
+              {obsSaving ? 'Salvando...' : 'Salvar'}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Show observation panel for transactions without one yet — via edit button */}
+      {!hasObservation && !obsOpen && (
+        <button
+          type="button"
+          onClick={() => setObsOpen(true)}
+          className="mt-0.5 hidden text-[11px] text-muted-foreground/50 hover:text-muted-foreground group-hover:block"
+        >
+          + observação
+        </button>
+      )}
 
       {/* Delete Scope Dialog */}
       <RecurrenceScopeDialog

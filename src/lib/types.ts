@@ -88,6 +88,7 @@ export interface Transaction {
   // Joined (optional, from API)
   tags?: Tag[];
   wallet?: Wallet;
+  observation?: string | null;
 }
 
 export interface TransactionInput {
@@ -108,6 +109,18 @@ export interface TransactionInput {
   installment_current?: number;
   installment_total?: number;
   tag_ids?: string[];
+  observation?: string;
+}
+
+// --- Observation ---
+
+export interface Observation {
+  transaction_id: string;
+  month: number;
+  year: number;
+  content: string;
+  created_at: string;
+  updated_at: string;
 }
 
 // --- Monthly Summary ---

@@ -280,6 +280,7 @@ export default function DashboardPage() {
                           onMarkPending={markAsPending}
                           onEdit={handleEdit}
                           onDelete={handleDelete}
+                          onObservationChange={refresh}
                         />
                       ))}
                     </div>
@@ -335,6 +336,7 @@ export default function DashboardPage() {
                       onMarkPending={markAsPending}
                       onEdit={handleEdit}
                       onDelete={handleDelete}
+                      onObservationChange={refresh}
                     />
                   ))}
                 </div>

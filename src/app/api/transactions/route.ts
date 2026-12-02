@@ -36,17 +36,23 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'wallet_id, month, year required' }, { status: 400 });
   }
 
-  let query = `SELECT * FROM public.transactions WHERE user_id = $1 AND wallet_id = $2 AND month = $3 AND year = $4 AND deleted_at IS NULL`;
+  let query = `
+    SELECT t.*, o.content AS observation
+    FROM public.transactions t
+    LEFT JOIN public.observations o
+      ON o.transaction_id = t.id AND o.month = t.month AND o.year = t.year
+    WHERE t.user_id = $1 AND t.wallet_id = $2 AND t.month = $3 AND t.year = $4 AND t.deleted_at IS NULL
+  `;
   const params: any[] = [session.user.id, walletId, parseInt(month), parseInt(year)];
   let paramIndex = 5;
 
   if (status) {
-    query += ` AND status = $${paramIndex}`;
+    query += ` AND t.status = $${paramIndex}`;
     params.push(status);
     paramIndex++;
   }
 
-  query += ' ORDER BY due_date ASC NULLS LAST, created_at ASC';
+  query += ' ORDER BY t.due_date ASC NULLS LAST, t.created_at ASC';
 
   try {
     const result = await pool.query(query, params);
@@ -69,7 +75,7 @@ export async function POST(request: Request) {
     await client.query('BEGIN');
 
     const body = await request.json();
-    const { wallet_id, type, title, description, expected_amount, paid_amount, status: txStatus, group, due_date, month, year, recurrence_type, recurrence_interval, recurrence_end_date, installment_current, installment_total } = body;
+    const { wallet_id, type, title, description, expected_amount, paid_amount, status: txStatus, group, due_date, month, year, recurrence_type, recurrence_interval, recurrence_end_date, installment_current, installment_total, observation } = body;
 
     const insertResult = await client.query(
       `INSERT INTO public.transactions (wallet_id, user_id, type, title, description, expected_amount, paid_amount, status, "group", due_date, month, year, recurrence_type, recurrence_interval, recurrence_end_date, installment_current, installment_total) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING *`,
@@ -77,6 +83,15 @@ export async function POST(request: Request) {
     );
 
     const transaction = insertResult.rows[0];
+
+    // Insert observation for the parent row if provided
+    if (observation?.trim()) {
+      await client.query(
+        `INSERT INTO public.observations (transaction_id, month, year, content) VALUES ($1, $2, $3, $4)`,
+        [transaction.id, month, year, observation.trim()]
+      );
+    }
+
     const occurrences: any[] = [];
 
     if (installment_total && installment_total > 1) {
@@ -112,7 +127,25 @@ export async function POST(request: Request) {
 
     if (occurrences.length > 0) {
       const { text, values } = multiRowInsert(occurrences);
-      await client.query(text, values);
+      const childResult = await client.query(text + ' RETURNING id, month, year', values);
+
+      // Copy observation to all child rows if provided
+      if (observation?.trim() && childResult.rows.length > 0) {
+        const obsRows = childResult.rows.map((r: any) => ({
+          transaction_id: r.id,
+          month: r.month,
+          year: r.year,
+          content: observation.trim(),
+        }));
+        const cols = Object.keys(obsRows[0]).map((c) => `"${c}"`).join(', ');
+        const placeholders = obsRows
+          .map((_, i) => '(' + Object.keys(obsRows[0]).map((__, j) => `$${i * Object.keys(obsRows[0]).length + j + 1}`).join(', ') + ')')
+          .join(', ');
+        await client.query(
+          `INSERT INTO public.observations (${cols}) VALUES ${placeholders}`,
+          obsRows.flatMap(Object.values)
+        );
+      }
     }
 
     await client.query('COMMIT');
@@ -134,7 +167,7 @@ export async function PATCH(request: Request) {
 
   try {
     const body = await request.json();
-    const { id, scope, ...updates } = body;
+    const { id, scope, observation, ...updates } = body;
     if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
 
     // Verify ownership and get series info
@@ -187,6 +220,23 @@ export async function PATCH(request: Request) {
       `UPDATE public.transactions SET ${setClauses.join(', ')} WHERE ${whereClause} AND deleted_at IS NULL`,
       allParams
     );
+
+    // Handle observation upsert/delete for the specific transaction instance
+    if (observation !== undefined) {
+      if (observation === null || observation === '') {
+        await pool.query(
+          `DELETE FROM public.observations WHERE transaction_id = $1 AND month = $2 AND year = $3`,
+          [id, tx.month, tx.year]
+        );
+      } else {
+        await pool.query(
+          `INSERT INTO public.observations (transaction_id, month, year, content)
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT (transaction_id, month, year) DO UPDATE SET content = EXCLUDED.content, updated_at = NOW()`,
+          [id, tx.month, tx.year, observation.trim()]
+        );
+      }
+    }
 
     // Handle installment_total changes — create or delete rows as needed
     if (scope && scope !== 'this' && updates.installment_total !== undefined) {
