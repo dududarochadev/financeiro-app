@@ -124,7 +124,7 @@ export default function YearOverviewPage() {
         onAddWallet={() => {}}
       />
 
-      <main className="mx-auto w-full max-w-5xl flex-1 space-y-4 px-4 py-4 pb-24">
+      <main className="mx-auto w-full max-w-[1600px] flex-1 space-y-4 px-4 py-4 pb-24">
         {/* Header */}
         <div className="flex items-center gap-2">
           <Button
@@ -216,21 +216,21 @@ export default function YearOverviewPage() {
 
             {/* Table */}
             <div className="overflow-x-auto rounded-lg border border-border">
-              <table className="w-full text-left text-sm">
+              <table className="w-full min-w-0 table-fixed text-left text-sm">
                 <thead>
                   <tr className="border-b border-border bg-muted/40">
-                    <th className="sticky left-0 z-10 bg-muted/40 px-3 py-2.5 text-xs font-semibold text-muted-foreground min-w-[160px]">
+                    <th className="sticky left-0 z-10 bg-muted px-3 py-2.5 text-xs font-semibold text-muted-foreground w-[160px]">
                       Grupo
                     </th>
                     {MONTHS.map((m) => {
                       const isCurrent = m === new Date().getMonth() + 1 && year === new Date().getFullYear();
                       return (
-                        <th key={m} className={`px-2 py-2.5 text-right text-xs font-semibold text-muted-foreground min-w-[76px] ${isCurrent ? 'bg-primary/10 text-primary' : ''}`}>
+                        <th key={m} className={`px-2 py-2.5 text-right text-xs font-semibold text-muted-foreground w-[7%] ${isCurrent ? 'bg-primary/20 text-primary' : ''}`}>
                           {getMonthNameShort(m)}
                         </th>
                       );
                     })}
-                    <th className="px-3 py-2.5 text-right text-xs font-semibold text-muted-foreground min-w-[88px] border-l border-border">
+                    <th className="px-3 py-2.5 text-right text-xs font-semibold text-muted-foreground w-[8%] border-l border-border">
                       Total
                     </th>
                   </tr>
@@ -270,7 +270,7 @@ export default function YearOverviewPage() {
                           let titleTotal = 0;
                           return (
                             <tr key={title} className="bg-emerald-950/10">
-                              <td className="sticky left-0 z-10 bg-emerald-950/10 px-3 py-1 pl-7 text-xs text-muted-foreground/60 truncate max-w-[160px]">
+                              <td className="sticky left-0 z-10 bg-[#0a1a12] px-3 py-1 pl-7 text-xs text-muted-foreground/60 truncate">
                                 ┘ {title}
                               </td>
                               {MONTHS.map((m) => {
@@ -279,7 +279,7 @@ export default function YearOverviewPage() {
                                 if (!agg) return <td key={m} className={`px-2 py-1 text-right text-[11px] text-muted-foreground/20 ${isCurrent ? 'bg-primary/5' : ''}`}>·</td>;
                                 titleTotal += agg.total;
                                 return (
-                                  <td key={m} className={`px-2 py-1 text-right tabular-nums text-[11px] ${isCurrent ? 'bg-primary/5' : ''} ${agg.allPaid ? 'text-emerald-600/70' : 'text-foreground/60'}`}>
+                                  <td key={m} className={`px-2 py-1 text-right tabular-nums text-[11px] ${isCurrent ? 'bg-primary/5' : ''} ${agg.allPaid ? 'bg-emerald-900/40 text-emerald-400' : 'text-foreground/60'}`}>
                                     {formatCurrency(agg.total)}
                                   </td>
                                 );
@@ -296,7 +296,7 @@ export default function YearOverviewPage() {
                           className="bg-card hover:bg-muted/20 cursor-pointer select-none"
                           onClick={() => toggleGroup(key)}
                         >
-                          <td className="sticky left-0 z-10 bg-card px-3 py-2 text-xs font-semibold text-emerald-600 truncate max-w-[160px]">
+                          <td className="sticky left-0 z-10 bg-card px-3 py-2 text-xs font-semibold text-emerald-600 truncate">
                             <span className="mr-1.5 text-muted-foreground/50">{expanded ? '▲' : '▼'}</span>
                             {group}
                           </td>
@@ -308,7 +308,7 @@ export default function YearOverviewPage() {
                             const total = pending + paid;
                             if (total === 0) return <td key={m} className={`px-2 py-2 text-right text-muted-foreground/30 text-xs ${isCurrent ? 'bg-primary/5' : ''}`}>-</td>;
                             return (
-                              <td key={m} className={`px-2 py-2 text-right tabular-nums text-xs font-medium ${isCurrent ? 'bg-primary/5' : ''} ${paid > 0 && pending === 0 ? 'text-emerald-600' : 'text-foreground'}`}>
+                              <td key={m} className={`px-2 py-2 text-right tabular-nums text-xs font-medium ${isCurrent ? 'bg-primary/5' : ''} ${paid > 0 && pending === 0 ? 'bg-emerald-900/30 text-emerald-400' : 'text-foreground'}`}>
                                 {formatCurrency(total)}
                               </td>
                             );
@@ -324,7 +324,7 @@ export default function YearOverviewPage() {
                   {/* Income total row */}
                   {incomeGroups.length > 1 && (
                     <tr className="bg-emerald-950/30 border-t border-emerald-800/30">
-                      <td className="sticky left-0 z-10 bg-emerald-950/30 px-3 py-2 text-xs font-bold text-emerald-600">
+                      <td className="sticky left-0 z-10 bg-emerald-950 px-3 py-2 text-xs font-bold text-emerald-600">
                         Total Receitas
                       </td>
                       {MONTHS.map((m) => {
@@ -375,7 +375,7 @@ export default function YearOverviewPage() {
                           let titleTotal = 0;
                           return (
                             <tr key={title} className="bg-muted/10">
-                              <td className="sticky left-0 z-10 bg-muted/10 px-3 py-1 pl-7 text-xs text-muted-foreground/60 truncate max-w-[160px]">
+                              <td className="sticky left-0 z-10 bg-card px-3 py-1 pl-7 text-xs text-muted-foreground/60 truncate">
                                 ┘ {title}
                               </td>
                               {MONTHS.map((m) => {
@@ -384,7 +384,7 @@ export default function YearOverviewPage() {
                                 if (!agg) return <td key={m} className={`px-2 py-1 text-right text-[11px] text-muted-foreground/20 ${isCurrent ? 'bg-primary/5' : ''}`}>·</td>;
                                 titleTotal += agg.total;
                                 return (
-                                  <td key={m} className={`px-2 py-1 text-right tabular-nums text-[11px] ${isCurrent ? 'bg-primary/5' : ''} ${agg.allPaid ? 'text-muted-foreground/50' : 'text-foreground/60'}`}>
+                                  <td key={m} className={`px-2 py-1 text-right tabular-nums text-[11px] ${isCurrent ? 'bg-primary/5' : ''} ${agg.allPaid ? 'bg-emerald-900/30 text-emerald-400' : 'text-foreground/60'}`}>
                                     {formatCurrency(agg.total)}
                                   </td>
                                 );
@@ -401,7 +401,7 @@ export default function YearOverviewPage() {
                           className="bg-card hover:bg-muted/20 cursor-pointer select-none"
                           onClick={() => toggleGroup(key)}
                         >
-                          <td className="sticky left-0 z-10 bg-card px-3 py-2 text-xs font-medium text-foreground truncate max-w-[160px]">
+                          <td className="sticky left-0 z-10 bg-card px-3 py-2 text-xs font-medium text-foreground truncate">
                             <span className="mr-1.5 text-muted-foreground/50">{expanded ? '▲' : '▼'}</span>
                             {group}
                           </td>
@@ -413,7 +413,7 @@ export default function YearOverviewPage() {
                             const total = pending + paid;
                             if (total === 0) return <td key={m} className={`px-2 py-2 text-right text-muted-foreground/30 text-xs ${isCurrent ? 'bg-primary/5' : ''}`}>-</td>;
                             return (
-                              <td key={m} className={`px-2 py-2 text-right tabular-nums text-xs font-medium ${isCurrent ? 'bg-primary/5' : ''} ${paid > 0 && pending === 0 ? 'text-muted-foreground/60' : 'text-foreground'}`}>
+                              <td key={m} className={`px-2 py-2 text-right tabular-nums text-xs font-medium ${isCurrent ? 'bg-primary/5' : ''} ${paid > 0 && pending === 0 ? 'bg-emerald-900/30 text-emerald-400' : 'text-foreground'}`}>
                                 {formatCurrency(total)}
                               </td>
                             );
@@ -428,7 +428,7 @@ export default function YearOverviewPage() {
 
                   {/* Total despesas row */}
                   <tr className="border-t-2 border-border bg-muted/30">
-                    <td className="sticky left-0 z-10 bg-muted/30 px-3 py-2.5 text-xs font-bold text-red-500">
+                    <td className="sticky left-0 z-10 bg-muted px-3 py-2.5 text-xs font-bold text-red-500">
                       Total Despesas
                     </td>
                     {MONTHS.map((m) => {
