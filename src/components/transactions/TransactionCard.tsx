@@ -178,6 +178,7 @@ export function TransactionCard({
                 if (e.key === 'Escape') { setEditingAmount(false); setAmountValue(String(transaction.expected_amount)); }
               }}
               autoFocus
+              onFocus={(e) => e.target.select()}
               className="w-24 rounded border border-primary bg-transparent px-1.5 py-0.5 text-right text-sm font-semibold tabular-nums focus:outline-none"
             />
           ) : (
