@@ -271,7 +271,7 @@ export default function YearOverviewPage() {
                           return (
                             <tr key={title} className="bg-emerald-950/10">
                               <td className="sticky left-0 z-10 bg-[#0a1a12] px-3 py-1 pl-7 text-xs text-muted-foreground/60 truncate">
-                                ┘ {title}
+                                - {title}
                               </td>
                               {MONTHS.map((m) => {
                                 const isCurrent = m === new Date().getMonth() + 1 && year === new Date().getFullYear();
@@ -376,7 +376,7 @@ export default function YearOverviewPage() {
                           return (
                             <tr key={title} className="bg-muted/10">
                               <td className="sticky left-0 z-10 bg-card px-3 py-1 pl-7 text-xs text-muted-foreground/60 truncate">
-                                ┘ {title}
+                                - {title}
                               </td>
                               {MONTHS.map((m) => {
                                 const isCurrent = m === new Date().getMonth() + 1 && year === new Date().getFullYear();
