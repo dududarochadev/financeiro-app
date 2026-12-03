@@ -238,7 +238,7 @@ export default function YearOverviewPage() {
                 <tbody className="divide-y divide-border/50">
 
                   {/* ── RECEITAS SECTION ── */}
-                  <tr className="bg-emerald-950/20 border-b border-emerald-800/20">
+                  <tr className="bg-emerald-50 dark:bg-emerald-950/20 border-b border-emerald-200 dark:border-emerald-800/20">
                     <td colSpan={14} className="px-3 py-1 text-[10px] font-bold tracking-widest uppercase text-emerald-600/70">
                       Receitas
                     </td>
@@ -269,9 +269,9 @@ export default function YearOverviewPage() {
                         {expanded && sortedTitles.map(([title, tMap]) => {
                           let titleTotal = 0;
                           return (
-                            <tr key={title} className="bg-emerald-950/10">
-                              <td className="sticky left-0 z-10 bg-[#0a1a12] px-3 py-1 pl-7 text-xs text-muted-foreground/60 truncate">
-                                - {title}
+                            <tr key={title} className="bg-card">
+                              <td className="sticky left-0 z-10 bg-card px-3 py-1 pl-7 text-xs text-muted-foreground/60 truncate">
+                                {title}
                               </td>
                               {MONTHS.map((m) => {
                                 const isCurrent = m === new Date().getMonth() + 1 && year === new Date().getFullYear();
@@ -323,8 +323,8 @@ export default function YearOverviewPage() {
 
                   {/* Income total row */}
                   {incomeGroups.length > 1 && (
-                    <tr className="bg-emerald-950/30 border-t border-emerald-800/30">
-                      <td className="sticky left-0 z-10 bg-emerald-950 px-3 py-2 text-xs font-bold text-emerald-600">
+                    <tr className="bg-emerald-50 dark:bg-emerald-950/30 border-t border-emerald-200 dark:border-emerald-800/30">
+                      <td className="sticky left-0 z-10 bg-emerald-50 dark:bg-emerald-950 px-3 py-2 text-xs font-bold text-emerald-600">
                         Total Receitas
                       </td>
                       {MONTHS.map((m) => {
@@ -376,7 +376,7 @@ export default function YearOverviewPage() {
                           return (
                             <tr key={title} className="bg-muted/10">
                               <td className="sticky left-0 z-10 bg-card px-3 py-1 pl-7 text-xs text-muted-foreground/60 truncate">
-                                - {title}
+                                {title}
                               </td>
                               {MONTHS.map((m) => {
                                 const isCurrent = m === new Date().getMonth() + 1 && year === new Date().getFullYear();
