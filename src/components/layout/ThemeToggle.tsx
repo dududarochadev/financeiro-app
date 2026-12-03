@@ -3,10 +3,12 @@
 import { useEffect, useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useAuth } from '@/components/layout/AuthProvider';
 
 export function ThemeToggle() {
   const [dark, setDark] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const { updateTheme } = useAuth();
 
   useEffect(() => {
     setMounted(true);
@@ -20,11 +22,20 @@ export function ThemeToggle() {
     }
   }, []);
 
-  const toggle = () => {
+  // Keep local state in sync when AuthProvider applies server theme
+  useEffect(() => {
+    if (!mounted) return;
+    const observer = new MutationObserver(() => {
+      setDark(document.documentElement.classList.contains('dark'));
+    });
+    observer.observe(document.documentElement, { attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, [mounted]);
+
+  const toggle = async () => {
     const next = !dark;
     setDark(next);
-    document.documentElement.classList.toggle('dark', next);
-    localStorage.setItem('theme', next ? 'dark' : 'light');
+    await updateTheme(next ? 'dark' : 'light');
   };
 
   if (!mounted) return null;

@@ -19,12 +19,13 @@ export const authConfig: NextAuthConfig = {
           // Dynamic import to avoid bundling pg in edge runtime
           const pool = (await import('@/lib/db')).default;
           const result = await pool.query(
-            'SELECT id FROM public.profiles WHERE email = $1',
+            'SELECT id, theme FROM public.profiles WHERE email = $1',
             [token.email]
           );
           if (result.rows.length > 0) {
-            // Existing user — use the stored profile UUID
+            // Existing user — use the stored profile UUID and theme
             token.sub = result.rows[0].id;
+            token.theme = result.rows[0].theme ?? 'dark';
           }
           // New user: token.sub stays as NextAuth's random UUID,
           // which signIn will use as the profile id — they match.
@@ -72,6 +73,9 @@ export const authConfig: NextAuthConfig = {
     async session({ session, token }) {
       if (session.user && token.sub) {
         session.user.id = token.sub;
+      }
+      if (session.user && token.theme) {
+        (session.user as any).theme = token.theme;
       }
       return session;
     },
