@@ -278,8 +278,9 @@ export default function YearOverviewPage() {
                                 const agg = tMap.get(m);
                                 if (!agg) return <td key={m} className={`px-2 py-1 text-right text-[11px] text-muted-foreground/20 ${isCurrent ? 'bg-primary/5' : ''}`}>·</td>;
                                 titleTotal += agg.total;
+                                const bgCls = agg.allPaid ? 'bg-emerald-100 dark:bg-emerald-900/40' : isCurrent ? 'bg-primary/5' : '';
                                 return (
-                                  <td key={m} className={`px-2 py-1 text-right tabular-nums text-[11px] ${isCurrent ? 'bg-primary/5' : ''} ${agg.allPaid ? 'bg-emerald-900/40 dark:text-emerald-400 text-emerald-700' : 'text-foreground/60'}`}>
+                                  <td key={m} className={`px-2 py-1 text-right tabular-nums text-[11px] ${bgCls} ${agg.allPaid ? 'dark:text-emerald-400 text-emerald-700' : 'text-foreground/60'}`}>
                                     {formatCurrency(agg.total)}
                                   </td>
                                 );
@@ -307,8 +308,10 @@ export default function YearOverviewPage() {
                             const paid = entry?.paid ?? 0;
                             const total = pending + paid;
                             if (total === 0) return <td key={m} className={`px-2 py-2 text-right text-muted-foreground/30 text-xs ${isCurrent ? 'bg-primary/5' : ''}`}>-</td>;
+                            const isPaid = paid > 0 && pending === 0;
+                            const bgCls = isPaid ? 'bg-emerald-100 dark:bg-emerald-900/30' : isCurrent ? 'bg-primary/5' : '';
                             return (
-                              <td key={m} className={`px-2 py-2 text-right tabular-nums text-xs font-medium ${isCurrent ? 'bg-primary/5' : ''} ${paid > 0 && pending === 0 ? 'bg-emerald-900/30 dark:text-emerald-400 text-emerald-700' : 'text-foreground'}`}>
+                              <td key={m} className={`px-2 py-2 text-right tabular-nums text-xs font-medium ${bgCls} ${isPaid ? 'dark:text-emerald-400 text-emerald-700' : 'text-foreground'}`}>
                                 {formatCurrency(total)}
                               </td>
                             );
@@ -383,8 +386,9 @@ export default function YearOverviewPage() {
                                 const agg = tMap.get(m);
                                 if (!agg) return <td key={m} className={`px-2 py-1 text-right text-[11px] text-muted-foreground/20 ${isCurrent ? 'bg-primary/5' : ''}`}>·</td>;
                                 titleTotal += agg.total;
+                                const bgCls = agg.allPaid ? 'bg-emerald-100 dark:bg-emerald-900/30' : isCurrent ? 'bg-primary/5' : '';
                                 return (
-                                  <td key={m} className={`px-2 py-1 text-right tabular-nums text-[11px] ${isCurrent ? 'bg-primary/5' : ''} ${agg.allPaid ? 'bg-emerald-900/30 dark:text-emerald-400 text-emerald-700' : 'text-foreground/60'}`}>
+                                  <td key={m} className={`px-2 py-1 text-right tabular-nums text-[11px] ${bgCls} ${agg.allPaid ? 'dark:text-emerald-400 text-emerald-700' : 'text-foreground/60'}`}>
                                     {formatCurrency(agg.total)}
                                   </td>
                                 );
@@ -412,8 +416,10 @@ export default function YearOverviewPage() {
                             const paid = entry?.paid ?? 0;
                             const total = pending + paid;
                             if (total === 0) return <td key={m} className={`px-2 py-2 text-right text-muted-foreground/30 text-xs ${isCurrent ? 'bg-primary/5' : ''}`}>-</td>;
+                            const isPaid = paid > 0 && pending === 0;
+                            const bgCls = isPaid ? 'bg-emerald-100 dark:bg-emerald-900/30' : isCurrent ? 'bg-primary/5' : '';
                             return (
-                              <td key={m} className={`px-2 py-2 text-right tabular-nums text-xs font-medium ${isCurrent ? 'bg-primary/5' : ''} ${paid > 0 && pending === 0 ? 'bg-emerald-900/30 dark:text-emerald-400 text-emerald-700' : 'text-foreground'}`}>
+                              <td key={m} className={`px-2 py-2 text-right tabular-nums text-xs font-medium ${bgCls} ${isPaid ? 'dark:text-emerald-400 text-emerald-700' : 'text-foreground'}`}>
                                 {formatCurrency(total)}
                               </td>
                             );
