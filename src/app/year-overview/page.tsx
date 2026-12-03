@@ -124,7 +124,7 @@ export default function YearOverviewPage() {
         onAddWallet={() => {}}
       />
 
-      <main className="mx-auto w-full max-w-[1600px] flex-1 space-y-4 px-4 py-4 pb-24">
+      <main className="mx-auto w-full max-w-[1600px] flex-1 space-y-4 px-2 sm:px-4 py-4 pb-24">
         {/* Header */}
         <div className="flex items-center gap-2">
           <Button
@@ -166,7 +166,7 @@ export default function YearOverviewPage() {
               <Card>
                 <CardContent className="p-3 text-center">
                   <p className="text-xs text-muted-foreground">Total despesas</p>
-                  <p className="text-lg font-bold tabular-nums text-red-500">
+                  <p className="text-sm sm:text-lg font-bold tabular-nums text-red-500">
                     {formatCurrency(yearTotal.pending + yearTotal.paid)}
                   </p>
                 </CardContent>
@@ -174,7 +174,7 @@ export default function YearOverviewPage() {
               <Card>
                 <CardContent className="p-3 text-center">
                   <p className="text-xs text-muted-foreground">Total receitas</p>
-                  <p className="text-lg font-bold tabular-nums text-emerald-600">
+                  <p className="text-sm sm:text-lg font-bold tabular-nums text-emerald-600">
                     {formatCurrency(yearTotal.income)}
                   </p>
                 </CardContent>
@@ -182,7 +182,7 @@ export default function YearOverviewPage() {
               <Card>
                 <CardContent className="p-3 text-center">
                   <p className="text-xs text-muted-foreground">Saldo anual</p>
-                  <p className={`text-lg font-bold tabular-nums ${
+                  <p className={`text-sm sm:text-lg font-bold tabular-nums ${
                     yearTotal.income - yearTotal.pending - yearTotal.paid >= 0
                       ? 'text-emerald-600'
                       : 'text-red-500'
@@ -216,21 +216,21 @@ export default function YearOverviewPage() {
 
             {/* Table */}
             <div className="overflow-x-auto rounded-lg border border-border">
-              <table className="w-full min-w-0 table-fixed text-left text-sm">
+              <table className="w-full lg:table-fixed min-w-[700px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-border bg-muted/40">
-                    <th className="sticky left-0 z-10 bg-muted px-3 py-2.5 text-xs font-semibold text-muted-foreground w-[160px]">
+                    <th className="sticky left-0 z-10 bg-muted px-3 py-2.5 text-xs font-semibold text-muted-foreground w-[120px] lg:w-[160px]">
                       Grupo
                     </th>
                     {MONTHS.map((m) => {
                       const isCurrent = m === new Date().getMonth() + 1 && year === new Date().getFullYear();
                       return (
-                        <th key={m} className={`px-2 py-2.5 text-right text-xs font-semibold text-muted-foreground w-[7%] ${isCurrent ? 'bg-primary/20 text-primary' : ''}`}>
+                        <th key={m} className={`px-2 py-2.5 text-right text-xs font-semibold text-muted-foreground min-w-[60px] lg:w-[7%] ${isCurrent ? 'bg-primary/20 text-primary' : ''}`}>
                           {getMonthNameShort(m)}
                         </th>
                       );
                     })}
-                    <th className="px-3 py-2.5 text-right text-xs font-semibold text-muted-foreground w-[8%] border-l border-border">
+                    <th className="px-3 py-2.5 text-right text-xs font-semibold text-muted-foreground min-w-[72px] lg:w-[8%] border-l border-border">
                       Total
                     </th>
                   </tr>
