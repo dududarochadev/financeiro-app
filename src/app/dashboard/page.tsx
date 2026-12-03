@@ -114,31 +114,71 @@ export default function DashboardPage() {
     if (!editingTx) return false;
     const finalGroup = editGroup === '__custom__' ? editCustomGroup.trim() : editGroup;
 
-    // Include installment_total when editing a series with scope
     const extras: Record<string, any> = {};
     const isSeriesWithScope = editingTx.installment_total && editingTx.installment_total > 1 && editingScope;
     if (isSeriesWithScope && editInstallmentTotal) {
       extras.installment_total = parseInt(editInstallmentTotal);
     }
 
-    let ok: boolean;
+    const payload = { ...input, group: finalGroup || editingTx.group, observation: editObservation || undefined, ...extras };
+    const prevTitle = editingTx.title;
+
+    let result: { ok: boolean; cancel?: () => void };
     if (editingScope) {
-      ok = await updateTransactionScope(editingTx.id, editingScope, { ...input, group: finalGroup || editingTx.group, observation: editObservation || undefined, ...extras });
+      result = await updateTransactionScope(editingTx.id, editingScope, payload);
     } else {
-      ok = await updateTransaction(editingTx.id, { ...input, group: finalGroup || editingTx.group, observation: editObservation || undefined, ...extras });
+      result = await updateTransaction(editingTx.id, payload);
     }
-    if (ok) {
+
+    if (result.ok) {
       setEditingTx(null);
       setEditingScope(undefined);
+      toast(`"${prevTitle}" editado`, {
+        action: { label: 'Desfazer', onClick: () => { result.cancel?.(); refresh(); } },
+        duration: 5000,
+      });
     }
-    return ok;
+    return result.ok;
   };
 
   const handleDelete = async (id: string, scope?: RecurrenceEditScope): Promise<boolean> => {
-    if (scope) {
-      return deleteTransactionScope(id, scope);
+    const tx = [...pendingTransactions, ...paidTransactions].find((t) => t.id === id);
+    const label = tx?.title ?? 'Transação';
+
+    const result = scope
+      ? await deleteTransactionScope(id, scope)
+      : await deleteTransaction(id);
+
+    if (result.ok) {
+      const scopeLabel = !scope || scope === 'this' ? '' : scope === 'all' ? ' (série toda)' : ' (este e futuros)';
+      toast(`"${label}" deletado${scopeLabel}`, {
+        action: { label: 'Desfazer', onClick: () => { result.cancel?.(); refresh(); } },
+        duration: 5000,
+      });
     }
-    return deleteTransaction(id);
+    return result.ok;
+  };
+
+  const handleMarkAsPaid = async (id: string, paidAmount?: number) => {
+    const tx = [...pendingTransactions, ...paidTransactions].find((t) => t.id === id);
+    const result = await markAsPaid(id, paidAmount);
+    if (result.ok) {
+      toast(`"${tx?.title ?? 'Transação'}" marcado como pago`, {
+        action: { label: 'Desfazer', onClick: () => { result.cancel?.(); refresh(); } },
+        duration: 5000,
+      });
+    }
+  };
+
+  const handleMarkAsPending = async (id: string) => {
+    const tx = [...pendingTransactions, ...paidTransactions].find((t) => t.id === id);
+    const result = await markAsPending(id);
+    if (result.ok) {
+      toast(`"${tx?.title ?? 'Transação'}" reaberto`, {
+        action: { label: 'Desfazer', onClick: () => { result.cancel?.(); refresh(); } },
+        duration: 5000,
+      });
+    }
   };
 
   if (authLoading || walletsLoading) {
@@ -271,8 +311,8 @@ export default function DashboardPage() {
                             <TransactionCard
                               key={tx.id}
                               transaction={tx}
-                              onTogglePaid={markAsPaid}
-                              onMarkPending={markAsPending}
+                              onTogglePaid={handleMarkAsPaid}
+                              onMarkPending={handleMarkAsPending}
                               onEdit={handleEdit}
                               onDelete={handleDelete}
                               onObservationChange={refresh}
@@ -298,11 +338,13 @@ export default function DashboardPage() {
                             <button
                               onClick={async () => {
                                 setPayingGroup(group.name);
-                                const ok = await markGroupAsPaid(group.name);
+                                const result = await markGroupAsPaid(group.name);
                                 setPayingGroup(null);
-                                if (ok) {
-                                  toast.success(`Grupo "${group.name}" pago!`);
-                                  await refresh();
+                                if (result.ok) {
+                                  toast(`Grupo "${group.name}" pago`, {
+                                    action: { label: 'Desfazer', onClick: () => { result.cancel?.(); refresh(); } },
+                                    duration: 5000,
+                                  });
                                 } else {
                                   toast.error('Erro ao pagar grupo');
                                 }
@@ -327,8 +369,8 @@ export default function DashboardPage() {
                             <TransactionCard
                               key={tx.id}
                               transaction={tx}
-                              onTogglePaid={markAsPaid}
-                              onMarkPending={markAsPending}
+                              onTogglePaid={handleMarkAsPaid}
+                              onMarkPending={handleMarkAsPending}
                               onEdit={handleEdit}
                               onDelete={handleDelete}
                               onObservationChange={refresh}
@@ -385,8 +427,8 @@ export default function DashboardPage() {
                     <TransactionCard
                       key={tx.id}
                       transaction={tx}
-                      onTogglePaid={markAsPaid}
-                      onMarkPending={markAsPending}
+                      onTogglePaid={handleMarkAsPaid}
+                      onMarkPending={handleMarkAsPending}
                       onEdit={handleEdit}
                       onDelete={handleDelete}
                       onObservationChange={refresh}

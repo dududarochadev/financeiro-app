@@ -68,7 +68,7 @@ export default function RootLayout({
         <AuthProvider>
           {children}
         </AuthProvider>
-        <Toaster richColors closeButton position="top-center" />
+        <Toaster richColors closeButton position="bottom-center" />
       </body>
     </html>
   );

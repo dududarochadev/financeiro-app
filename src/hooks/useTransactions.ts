@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '@/components/layout/AuthProvider';
 import type { Transaction, TransactionInput, MonthlySummary, RecurrenceEditScope } from '@/lib/types';
 
@@ -15,6 +15,8 @@ export function useTransactions({ walletId, month, year, status }: UseTransactio
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
   const { user } = useAuth();
+  // Track pending timers so we can cancel them on unmount
+  const timers = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
 
   const fetchTransactions = useCallback(async () => {
     if (!user || !walletId) {
@@ -35,9 +37,7 @@ export function useTransactions({ walletId, month, year, status }: UseTransactio
 
       const data = await res.json();
       const sorted = (data as Transaction[]).sort((a, b) => {
-        // Income first, then expenses
         if (a.type !== b.type) return a.type === 'income' ? -1 : 1;
-        // Then alphabetically by title
         return a.title.localeCompare(b.title, 'pt-BR');
       });
       setTransactions(sorted);
@@ -51,21 +51,41 @@ export function useTransactions({ walletId, month, year, status }: UseTransactio
     fetchTransactions();
   }, [fetchTransactions]);
 
+  // Clear all pending timers on unmount
+  useEffect(() => {
+    return () => { timers.current.forEach(clearTimeout); };
+  }, []);
+
+  const scheduleWithUndo = (
+    optimisticUpdate: () => void,
+    revert: () => void,
+    commit: () => Promise<void>,
+    delay = 5000,
+  ): (() => void) => {
+    optimisticUpdate();
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      timers.current.delete(t);
+      if (!cancelled) await commit();
+    }, delay);
+    timers.current.add(t);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+      timers.current.delete(t);
+      revert();
+    };
+  };
+
   const createTransaction = async (input: TransactionInput): Promise<boolean> => {
     if (!user) return false;
-
     try {
       const res = await fetch('/api/transactions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input),
       });
-
-      if (!res.ok) {
-        console.error('Error creating transaction:', await res.text());
-        return false;
-      }
-
+      if (!res.ok) { console.error('Error creating transaction:', await res.text()); return false; }
       await fetchTransactions();
       return true;
     } catch (err) {
@@ -74,164 +94,175 @@ export function useTransactions({ walletId, month, year, status }: UseTransactio
     }
   };
 
-  const updateTransaction = async (id: string, input: Partial<TransactionInput>): Promise<boolean> => {
-    try {
-      const res = await fetch('/api/transactions', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, ...input }),
-      });
+  // Returns cancel() for undo support
+  const updateTransaction = async (id: string, input: Partial<TransactionInput>): Promise<{ ok: boolean; cancel?: () => void }> => {
+    const previous = transactions.find((t) => t.id === id);
+    if (!previous) return { ok: false };
 
-      if (!res.ok) {
-        console.error('Error updating transaction:', await res.text());
-        return false;
-      }
-
-      setTransactions((prev) =>
-        prev.map((t) => (t.id === id ? { ...t, ...input } as Transaction : t))
-      );
-      return true;
-    } catch (err) {
-      console.error('Error updating transaction:', err);
-      return false;
-    }
+    const cancel = scheduleWithUndo(
+      () => setTransactions((prev) => prev.map((t) => t.id === id ? { ...t, ...input } as Transaction : t)),
+      () => setTransactions((prev) => prev.map((t) => t.id === id ? previous : t)),
+      async () => {
+        const res = await fetch('/api/transactions', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, ...input }),
+        });
+        if (!res.ok) { console.error('Error updating transaction:', await res.text()); await fetchTransactions(); }
+      },
+    );
+    return { ok: true, cancel };
   };
 
-  const markAsPaid = async (id: string, paidAmount?: number): Promise<boolean> => {
+  const markAsPaid = async (id: string, paidAmount?: number): Promise<{ ok: boolean; cancel?: () => void }> => {
+    const previous = transactions.find((t) => t.id === id);
+    if (!previous) return { ok: false };
     const now = new Date().toISOString();
 
-    try {
-      const res = await fetch('/api/transactions', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id,
-          status: 'paid',
-          paid_amount: paidAmount ?? null,
-          paid_at: now,
-        }),
-      });
-
-      if (!res.ok) {
-        console.error('Error marking as paid:', await res.text());
-        return false;
-      }
-
-      setTransactions((prev) =>
-        prev.map((t) =>
-          t.id === id
-            ? { ...t, status: 'paid' as const, paid_amount: paidAmount ?? t.paid_amount, paid_at: now }
-            : t
-        )
-      );
-      return true;
-    } catch (err) {
-      console.error('Error marking as paid:', err);
-      return false;
-    }
-  };
-
-  const markAsPending = async (id: string): Promise<boolean> => {
-    try {
-      const res = await fetch('/api/transactions', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id,
-          status: 'pending',
-          paid_amount: null,
-          paid_at: null,
-        }),
-      });
-
-      if (!res.ok) {
-        console.error('Error marking as pending:', await res.text());
-        return false;
-      }
-
-      setTransactions((prev) =>
-        prev.map((t) =>
-          t.id === id
-            ? { ...t, status: 'pending' as const, paid_amount: null, paid_at: null }
-            : t
-        )
-      );
-      return true;
-    } catch (err) {
-      console.error('Error marking as pending:', err);
-      return false;
-    }
-  };
-
-  const markGroupAsPaid = async (groupName: string): Promise<boolean> => {
-    const pendingInGroup = transactions.filter(
-      (t) => t.group === groupName && t.status === 'pending'
+    const cancel = scheduleWithUndo(
+      () => setTransactions((prev) => prev.map((t) =>
+        t.id === id ? { ...t, status: 'paid' as const, paid_amount: paidAmount ?? t.paid_amount, paid_at: now } : t
+      )),
+      () => setTransactions((prev) => prev.map((t) => t.id === id ? previous : t)),
+      async () => {
+        const res = await fetch('/api/transactions', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, status: 'paid', paid_amount: paidAmount ?? null, paid_at: now }),
+        });
+        if (!res.ok) { console.error('Error marking as paid:', await res.text()); await fetchTransactions(); }
+      },
     );
-    let success = true;
-    for (const t of pendingInGroup) {
-      const ok = await markAsPaid(t.id, t.expected_amount);
-      if (!ok) success = false;
-    }
-    return success;
+    return { ok: true, cancel };
   };
 
-  const deleteTransaction = async (id: string): Promise<boolean> => {
-    try {
-      const res = await fetch(`/api/transactions?id=${id}&scope=this`, {
-        method: 'DELETE',
-      });
+  const markAsPending = async (id: string): Promise<{ ok: boolean; cancel?: () => void }> => {
+    const previous = transactions.find((t) => t.id === id);
+    if (!previous) return { ok: false };
 
-      if (!res.ok) {
-        console.error('Error deleting transaction:', await res.text());
-        return false;
-      }
-
-      setTransactions((prev) => prev.filter((t) => t.id !== id));
-      return true;
-    } catch (err) {
-      console.error('Error deleting transaction:', err);
-      return false;
-    }
+    const cancel = scheduleWithUndo(
+      () => setTransactions((prev) => prev.map((t) =>
+        t.id === id ? { ...t, status: 'pending' as const, paid_amount: null, paid_at: null } : t
+      )),
+      () => setTransactions((prev) => prev.map((t) => t.id === id ? previous : t)),
+      async () => {
+        const res = await fetch('/api/transactions', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, status: 'pending', paid_amount: null, paid_at: null }),
+        });
+        if (!res.ok) { console.error('Error marking as pending:', await res.text()); await fetchTransactions(); }
+      },
+    );
+    return { ok: true, cancel };
   };
 
-  const deleteTransactionScope = async (id: string, scope: RecurrenceEditScope): Promise<boolean> => {
-    try {
-      const res = await fetch(`/api/transactions?id=${id}&scope=${scope}`, {
-        method: 'DELETE',
-      });
+  const markGroupAsPaid = async (groupName: string): Promise<{ ok: boolean; cancel?: () => void }> => {
+    const pendingInGroup = transactions.filter((t) => t.group === groupName && t.status === 'pending');
+    const previousSnapshot = [...transactions];
+    const now = new Date().toISOString();
 
-      if (!res.ok) {
-        console.error('Error deleting scope:', await res.text());
-        return false;
-      }
-
-      await fetchTransactions();
-      return true;
-    } catch (err) {
-      console.error('Error deleting scope:', err);
-      return false;
-    }
+    const cancel = scheduleWithUndo(
+      () => setTransactions((prev) => prev.map((t) =>
+        t.group === groupName && t.status === 'pending'
+          ? { ...t, status: 'paid' as const, paid_amount: t.expected_amount, paid_at: now }
+          : t
+      )),
+      () => setTransactions(previousSnapshot),
+      async () => {
+        for (const t of pendingInGroup) {
+          await fetch('/api/transactions', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: t.id, status: 'paid', paid_amount: t.expected_amount, paid_at: now }),
+          });
+        }
+      },
+    );
+    return { ok: true, cancel };
   };
 
-  const updateTransactionScope = async (id: string, scope: RecurrenceEditScope, input: Partial<TransactionInput>): Promise<boolean> => {
-    try {
-      const res = await fetch('/api/transactions', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, scope, ...input }),
+  const deleteTransaction = async (id: string): Promise<{ ok: boolean; cancel?: () => void }> => {
+    const previous = transactions.find((t) => t.id === id);
+    if (!previous) return { ok: false };
+
+    const cancel = scheduleWithUndo(
+      () => setTransactions((prev) => prev.filter((t) => t.id !== id)),
+      () => setTransactions((prev) => {
+        // Re-insert in original position
+        const idx = transactions.findIndex((t) => t.id === id);
+        const next = [...prev];
+        next.splice(idx, 0, previous);
+        return next;
+      }),
+      async () => {
+        const res = await fetch(`/api/transactions?id=${id}&scope=this`, { method: 'DELETE' });
+        if (!res.ok) { console.error('Error deleting transaction:', await res.text()); await fetchTransactions(); }
+      },
+    );
+    return { ok: true, cancel };
+  };
+
+  const deleteTransactionScope = async (id: string, scope: RecurrenceEditScope): Promise<{ ok: boolean; cancel?: () => void }> => {
+    const previousSnapshot = [...transactions];
+    const tx = transactions.find((t) => t.id === id);
+    if (!tx) return { ok: false };
+
+    // Optimistically remove affected rows
+    const optimisticRemove = () => {
+      setTransactions((prev) => {
+        if (scope === 'this') return prev.filter((t) => t.id !== id);
+        const rootId = tx.template_id || id;
+        return prev.filter((t) => {
+          if (scope === 'all') return t.id !== rootId && t.template_id !== rootId;
+          // this_and_future
+          const isSeries = t.id === rootId || t.template_id === rootId;
+          if (!isSeries) return true;
+          return t.year < tx.year || (t.year === tx.year && t.month < tx.month);
+        });
       });
+    };
 
-      if (!res.ok) {
-        console.error('Error updating scope:', await res.text());
-        return false;
-      }
+    const cancel = scheduleWithUndo(
+      optimisticRemove,
+      () => setTransactions(previousSnapshot),
+      async () => {
+        const res = await fetch(`/api/transactions?id=${id}&scope=${scope}`, { method: 'DELETE' });
+        if (!res.ok) { console.error('Error deleting scope:', await res.text()); await fetchTransactions(); }
+      },
+    );
+    return { ok: true, cancel };
+  };
 
-      await fetchTransactions();
-      return true;
-    } catch (err) {
-      console.error('Error updating scope:', err);
-      return false;
-    }
+  const updateTransactionScope = async (id: string, scope: RecurrenceEditScope, input: Partial<TransactionInput>): Promise<{ ok: boolean; cancel?: () => void }> => {
+    const previousSnapshot = [...transactions];
+
+    const cancel = scheduleWithUndo(
+      () => {
+        // Optimistically update visible rows in this month
+        setTransactions((prev) => prev.map((t) => {
+          if (scope === 'this') return t.id === id ? { ...t, ...input } as Transaction : t;
+          const rootId = previousSnapshot.find((r) => r.id === id)?.template_id || id;
+          const isSeries = t.id === rootId || t.template_id === rootId;
+          if (!isSeries) return t;
+          if (scope === 'all') return { ...t, ...input } as Transaction;
+          // this_and_future
+          const ref = previousSnapshot.find((r) => r.id === id)!;
+          if (t.year > ref.year || (t.year === ref.year && t.month >= ref.month)) return { ...t, ...input } as Transaction;
+          return t;
+        }));
+      },
+      () => setTransactions(previousSnapshot),
+      async () => {
+        const res = await fetch('/api/transactions', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, scope, ...input }),
+        });
+        if (!res.ok) { console.error('Error updating scope:', await res.text()); await fetchTransactions(); }
+      },
+    );
+    return { ok: true, cancel };
   };
 
   // --- Derived data ---
